@@ -20,9 +20,10 @@ El enunciado pide aplicar los cambios en orden, que la versión local avance sol
 2. **Incremental desde Redis, versión por versión.** Desde `local + 1` hasta `currentVersion`, se leen los ids de `changes:{v}` y el estado vigente de cada uno, y se aplican **en una transacción por versión**. La versión local (`sync_state`) se guarda en esa misma transacción.
 3. **Kafka solo dispara.** Un `CatalogUpdated` arranca la sincronización incremental, pero los datos salen siempre de Redis. Además, cada minuto se revisa Redis aunque no llegue ningún aviso (`catedra.sync-interval`).
 4. **Discontinuidad → snapshot**: si la versión local es menor que `oldestAvailableVersion`, o falta un `changes:{v}`, o su JSON no se puede leer.
-5. **Idempotencia en dos niveles**: el `eventId` de cada aviso se guarda en `sync_processed_events`, en la misma transacción, y un aviso repetido se descarta. Además, un aviso con `newVersion` menor o igual a la local no hace nada.
+5. **Idempotencia en dos niveles**: el `eventId` de cada aviso se guarda en `sync_processed_events` **después** de sincronizar, en otra transacción, y un aviso repetido se descarta. El orden importa: si se corta en el medio, el aviso se procesa de nuevo y la comparación de versiones evita repetir cambios; al revés, se perdería. Además, un aviso con `newVersion` menor o igual a la local no hace nada.
 6. **Offset de Kafka después de procesar** (`ack-mode: record`). Si la sincronización falla, el aviso se reintenta hasta `catedra.max-retries` veces, y si sigue fallando, el chequeo periódico recupera el atraso.
-7. **`sync` no escribe en las tablas de otros slices**: llama a sus casos de uso `Upsert*` por un puerto de salida ([ADR 0004](0004-sync-escribe-en-los-slices-por-puerto-de-salida.md)).
+7. **Una sincronización por vez** (30/11, #53). El arranque, el listener y el chequeo periódico corren en hilos distintos. Un lock (`SynchronizationLock`) hace que el segundo espere y lea la versión que dejó el primero. Sin él, una sincronización lenta podía dejar una versión más vieja, y dos cargas iniciales chocaban al insertar. El lock es en memoria: alcanza con una instancia; con varias haría falta uno compartido, por ejemplo en PostgreSQL.
+8. **`sync` no escribe en las tablas de otros slices**: llama a sus casos de uso `Upsert*` por un puerto de salida ([ADR 0004](0004-sync-escribe-en-los-slices-por-puerto-de-salida.md)).
 
 ## Alternativas consideradas
 
@@ -33,7 +34,7 @@ El enunciado pide aplicar los cambios en orden, que la versión local avance sol
 
 ## Consecuencias
 
-- El catálogo local siempre corresponde exactamente a una versión publicada, nunca a una mezcla.
+- **El catálogo local converge a la última versión publicada.** Mientras se aplican versiones pendientes puede tener datos más nuevos que su número: `changes:{v}` trae ids, y el estado que se lee es el vigente (anexo §14.5), que puede ser ya el de `v+1`. Nunca queda una versión aplicada a medias.
 - Un aviso duplicado, perdido o fuera de orden no cambia el resultado: lo que manda es la versión local y lo que hay en Redis.
 - Si la cátedra no responde, las búsquedas siguen con la copia local, y el error queda visible en `GET /api/sync/status` (#35).
 - Probado con Testcontainers: snapshot, cambios en orden, discontinuidad, aviso repetido y falla a mitad de una versión.
