@@ -13,6 +13,7 @@ import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.in.SynchronizeSnapshot
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.CatalogChangeFeed;
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.SyncActivityRepository;
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.SyncStateRepository;
+import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.SynchronizationLock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Component;
  * Sincronización incremental (enunciado §6.2, anexo §14): versión por versión, en orden, cada una en su propia
  * transacción (ApplySnapshotUseCase), así la versión local solo avanza cuando sus cambios quedaron guardados.
  * Sin versión local, fuera de la ventana o con una versión faltante o incompleta → sincronización completa.
+ * Una por vez (SynchronizationLock): la versión local se lee con el lock tomado, así nunca se aplica una más vieja.
  * El resultado queda registrado para el estado de la sincronización.
  */
 @Slf4j
@@ -33,10 +35,11 @@ public class SynchronizeChangesUseCaseImpl implements SynchronizeChangesUseCase 
     private final ApplySnapshotUseCase applySnapshotUseCase;
     private final SynchronizeSnapshotUseCase synchronizeSnapshotUseCase;
     private final SyncActivityRepository syncActivityRepository;
+    private final SynchronizationLock synchronizationLock;
 
     @Override
     public SyncState synchronizeChanges() {
-        return SyncActivityRecording.recorded(syncActivityRepository, this::synchronize);
+        return synchronizationLock.exclusively(() -> SyncActivityRecording.recorded(syncActivityRepository, this::synchronize));
     }
 
     private SyncState synchronize() {

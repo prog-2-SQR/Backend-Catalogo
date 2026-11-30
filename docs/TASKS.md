@@ -31,6 +31,7 @@ Las tareas del [PLAN](PLAN.md), una issue por tarea y un PR por issue, mergeado 
 - ✅ #25 Aplicar los cambios incrementales desde Redis (PR #26)
 - ✅ #33 Escuchar `CatalogUpdated` en Kafka (PR #34)
 - ✅ #35 Informar el estado de la sincronización (PR #38)
+- ✅ #53 Evitar sincronizaciones simultáneas (PR #54)
 
 ## M4 · Catálogo: búsqueda y contrato interno
 

@@ -76,6 +76,7 @@ Reglas (detalle en el [ADR 0006](adr/0006-sincronizacion-completa-e-incremental.
 - **La versión local solo avanza cuando la versión entera quedó aplicada**: cada versión es una transacción. Si algo falla, se deshace esa versión y se reintenta.
 - **Kafka solo avisa.** Los datos salen de Redis o del snapshot. Un aviso perdido no importa, porque el siguiente aviso o el chequeo periódico recorren todas las versiones pendientes.
 - **Idempotencia**: un `CatalogUpdated` con un `eventId` ya procesado no se vuelve a procesar, y una versión ya aplicada no se aplica de nuevo.
+- **Una por vez**: el arranque, Kafka y el chequeo periódico comparten un lock, así que nunca sincronizan a la vez.
 - **Discontinuidad**: si la versión local es menor que `oldestAvailableVersion`, o falta `changes:{v}` en Redis, se reconstruye con el snapshot.
 
 ## Modelo de datos

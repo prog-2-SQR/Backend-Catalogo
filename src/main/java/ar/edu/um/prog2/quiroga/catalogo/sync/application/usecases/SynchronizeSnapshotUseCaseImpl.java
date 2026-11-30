@@ -5,6 +5,7 @@ import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.in.ApplySnapshotUseCas
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.in.SynchronizeSnapshotUseCase;
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.CatalogSnapshotClient;
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.SyncActivityRepository;
+import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.SynchronizationLock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -20,10 +21,11 @@ public class SynchronizeSnapshotUseCaseImpl implements SynchronizeSnapshotUseCas
     private final CatalogSnapshotClient catalogSnapshotClient;
     private final ApplySnapshotUseCase applySnapshotUseCase;
     private final SyncActivityRepository syncActivityRepository;
+    private final SynchronizationLock synchronizationLock;
 
     @Override
     public SyncState synchronizeSnapshot() {
-        return SyncActivityRecording.recorded(syncActivityRepository,
-                () -> applySnapshotUseCase.applySnapshot(catalogSnapshotClient.fetchSnapshot()));
+        return synchronizationLock.exclusively(() -> SyncActivityRecording.recorded(syncActivityRepository,
+                () -> applySnapshotUseCase.applySnapshot(catalogSnapshotClient.fetchSnapshot())));
     }
 }
