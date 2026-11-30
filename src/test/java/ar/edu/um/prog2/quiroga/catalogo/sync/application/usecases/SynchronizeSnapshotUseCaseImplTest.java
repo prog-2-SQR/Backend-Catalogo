@@ -14,10 +14,13 @@ import ar.edu.um.prog2.quiroga.catalogo.sync.domain.model.SyncState;
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.in.ApplySnapshotUseCase;
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.CatalogSnapshotClient;
 import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.SyncActivityRepository;
+import ar.edu.um.prog2.quiroga.catalogo.sync.domain.ports.out.SynchronizationLock;
+import ar.edu.um.prog2.quiroga.catalogo.sync.infrastructure.memory.adapter.ReentrantSynchronizationLockAdapter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -31,6 +34,10 @@ class SynchronizeSnapshotUseCaseImplTest {
 
     @Mock
     private SyncActivityRepository syncActivityRepository;
+
+    // El lock real: en un solo hilo no cambia nada, y así el caso de uso se prueba entero.
+    @Spy
+    private SynchronizationLock synchronizationLock = new ReentrantSynchronizationLockAdapter();
 
     @InjectMocks
     private SynchronizeSnapshotUseCaseImpl synchronizeSnapshotUseCase;
